@@ -1,9 +1,9 @@
-const CACHE = 'ma-students-v3';
+const CACHE = 'ma-students-v6';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
-  './app.js',
+  './3-app.js',
   './manifest.webmanifest',
   './cairo-arabic.woff2',
   './cairo-latin.woff2',
