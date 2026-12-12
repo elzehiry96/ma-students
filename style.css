@@ -513,3 +513,115 @@ body { background: radial-gradient(130% 55% at 50% 0%, #FDFAF4 0%, #FAF6F0 58%) 
 /* Badge pills and rounded search field */
 .mm-badge.is-teal { background: #DCEDE6; color: #3F7266; padding: 5px 11px; }
 .file-card .file-field { border-radius: 12px; height: 44px; }
+
+/* Five tabs: the odd one out takes the full row on a phone */
+@media (max-width: 639px) {
+    .sa-tabs .sa-tab:last-child:nth-child(odd), .mm-tabs .mm-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* No native +/- steppers on number fields: they overlap the inputs on Android */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* ================================================================== */
+/* Richer colour pass: per-tab accents, deep masthead, tidier forms    */
+/* ================================================================== */
+
+/* Deep, warm masthead with a teal glow */
+.mm-hero, .sa-hero {
+    background:
+        radial-gradient(125% 105% at 88% 0%, rgba(115, 168, 154, 0.42) 0%, rgba(115, 168, 154, 0) 56%),
+        linear-gradient(140deg, #4D3533 0%, #57403C 46%, #3E4A45 100%);
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 40px -24px rgba(77, 53, 51, 0.95);
+}
+.mm-hero-art { opacity: 0.16; }
+.mm-brand-name, .sa-brand-name { color: #FCF8F3; }
+.mm-brand-sub, .sa-brand-sub { color: rgba(252, 248, 243, 0.72); }
+.mm-brand-line, .sa-brand-line { color: rgba(252, 248, 243, 0.8); }
+.mm-brand-start, .sa-brand-start {
+    background: rgba(115, 168, 154, 0.24);
+    color: #C6E4DA;
+    border: 1px solid rgba(115, 168, 154, 0.38);
+}
+.mm-hero-actions .file-button[data-variant="primary"],
+.sa-hero-actions .sa-btn {
+    background: #FCF8F3;
+    color: #4D3533;
+    border-color: #FCF8F3;
+    box-shadow: 0 10px 22px -14px rgba(0, 0, 0, 0.55);
+}
+
+/* One colour per tab */
+.mm-tab[data-tab="students"], .sa-tab[data-id="students"] { --tab-color: #6BA091; --tab-wash: #E7F1EC; }
+.mm-tab[data-tab="schedule"], .sa-tab[data-id="schedule"] { --tab-color: #BE8A4B; --tab-wash: #FBF0DE; }
+.mm-tab[data-tab="today"], .sa-tab[data-id="today"] { --tab-color: #4D3533; --tab-wash: #F1E7E1; }
+.mm-tab[data-tab="week"], .sa-tab[data-id="week"] { --tab-color: #86688A; --tab-wash: #F3EAF3; }
+.mm-tab[data-tab="month"], .sa-tab[data-id="month"] { --tab-color: #5C76AD; --tab-wash: #E9EDF8; }
+
+.mm-tab, .sa-tab {
+    position: relative;
+    border-color: var(--ma-line);
+    background: var(--ma-surface);
+    overflow: hidden;
+}
+.mm-tab::after, .sa-tab::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    top: 14px;
+    bottom: 14px;
+    width: 4px;
+    border-radius: 4px;
+    background: var(--tab-color, var(--ma-teal));
+    opacity: 0.85;
+}
+.mm-tab-label, .sa-tab-label { color: var(--ma-ink); }
+.mm-tab .mm-tab-value, .sa-tab .sa-tab-value { color: var(--tab-color, var(--ma-ink-2)); font-weight: 700; }
+.mm-tab[aria-selected="true"], .sa-tab.is-on {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tab-color) 92%, white) 0%, var(--tab-color) 100%);
+    border-color: var(--tab-color);
+    color: #FFFFFF;
+    box-shadow: 0 12px 24px -14px color-mix(in srgb, var(--tab-color) 85%, black);
+}
+.mm-tab[aria-selected="true"]::after, .sa-tab.is-on::after { background: rgba(255, 255, 255, 0.55); }
+.mm-tab[aria-selected="true"] .mm-tab-label, .sa-tab.is-on .sa-tab-label { color: #FFFFFF; }
+.mm-tab[aria-selected="true"] .mm-tab-value, .sa-tab.is-on .sa-tab-value { color: rgba(255, 255, 255, 0.9); }
+.mm-tab:hover, .sa-tab:hover { box-shadow: 0 10px 22px -16px color-mix(in srgb, var(--tab-color) 70%, black); }
+
+/* Section heads pick up the accent */
+.sa-group-head, .file-group-head { border-bottom: 1px solid rgba(115, 168, 154, 0.35); }
+.sa-group-title { color: var(--ma-ink); }
+
+/* Tidier add-student form */
+.sa-form { gap: 14px; }
+.sa-control { gap: 6px; }
+.sa-label { font-size: 13px; font-weight: 700; color: var(--ma-ink-2); }
+.sa-field {
+    background: #FBF7F2;
+    border-color: #E9DFD2;
+    min-height: 50px;
+    font-weight: 600;
+    color: var(--ma-ink);
+}
+.sa-field::placeholder { color: var(--ma-ink-3); font-weight: 500; }
+.sa-field:focus { background: #FFFFFF; border-color: var(--ma-teal); outline: 3px solid rgba(115, 168, 154, 0.22); }
+.sa-form-inset { background: #FBF7F2; border-color: #E9DFD2; border-radius: 16px; }
+.mm-textarea, .sa-field[type="number"] { font-variant-numeric: tabular-nums; }
+
+/* Slightly stronger card hierarchy */
+.sa-card, .sa-card-click, .mm-card, .mm-card-click { border-color: #EBE1D5; }
+.sa-name, .mm-name { color: var(--ma-ink); }
+.sa-amount.is-paid, .mm-amount.is-paid { color: #4B7F73; }
+
+/* Active tab keeps its colour: no accent spine on top of the fill */
+.mm-tab[aria-selected="true"]::after, .sa-tab.is-on::after { display: none; }
+/* Primary button inside the dark masthead must read as cream */
+.file-card.mm-page .mm-hero .mm-hero-actions .file-button[data-variant="primary"] {
+    background: #FCF8F3;
+    color: #4D3533;
+    border-color: #FCF8F3;
+    box-shadow: 0 10px 22px -14px rgba(0, 0, 0, 0.55);
+}
+.sa-hero .sa-hero-actions .sa-btn { background: #FCF8F3; color: #4D3533; border-color: #FCF8F3; }
