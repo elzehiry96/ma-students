@@ -842,6 +842,34 @@ function todayTab() {
     </div>`);
 }
 
+function weekTab() {
+    const sessions = activeSessions();
+    const today = todayISO();
+    const weekStart = weekStartISO();
+    const weekSessions = sessions.filter((session) => session.date >= weekStart && session.date <= today);
+    const count = countOf(weekSessions);
+    const income = sumOf(weekSessions);
+    const collected = weekSessions.filter((session) => session.paid).reduce((total, session) => total + amountOf(session), 0);
+    const cancelled = db.sessions.filter((session) => session.cancelled && session.date >= weekStart && session.date <= today);
+    const days = Array.from(new Set(weekSessions.map((session) => session.date)))
+        .sort((a, b) => (a < b ? 1 : -1))
+        .map((date) => {
+            const list = weekSessions.filter((session) => session.date === date);
+            return { date, count: countOf(list), income: sumOf(list) };
+        });
+
+    return groupBox('الإجمالي الأسبوعي', `${facts([
+        { label: 'دخل الأسبوع', value: money(income) },
+        { label: 'حصص الأسبوع', value: sessionsWord(count) },
+        { label: 'محصل من الأسبوع', value: money(collected) },
+        { label: 'حصص اتلغت', value: cancelled.length ? sessionsWord(cancelled.length) : 'ولا حصة' },
+    ])}
+    <p class="sa-caption">الدخل بالجنيه = عدد الحصص × سعر الحصة، سواء اتدفعت ولا لسه.</p>
+    ${days.length
+        ? rowsList(days.map((day) => ({ name: relDate(day.date), detail: sessionsWord(day.count), value: money(day.income) })))
+        : '<p class="sa-empty">مفيش حصص مسجلة الأسبوع ده.</p>'}`);
+}
+
 function monthTab() {
     const sessions = activeSessions();
     const today = todayISO();
@@ -889,14 +917,16 @@ function backupSection() {
 /* Render                                                              */
 /* ------------------------------------------------------------------ */
 
-function body() {
-    const parts = [];
-    parts.push(groupBox('إضافة طالب', `<div class="sa-actions">
+function addStudentBlock() {
+    return groupBox('إضافة طالب', `<div class="sa-actions">
       <button class="sa-btn ${ui.addOpen ? 'is-ghost' : 'is-secondary'} is-compact" data-act="toggle-add">${ui.addOpen ? 'طيّ الخانة' : 'افتح إضافة طالب'}</button>
     </div>
     ${ui.note ? `<p class="sa-ok">${esc(ui.note)}</p>` : ''}
-    ${ui.addOpen ? addStudentForm() : ''}`));
+    ${ui.addOpen ? addStudentForm() : ''}`);
+}
 
+function body() {
+    const parts = [];
     if (ui.logOpen) parts.push(`<div id="log-anchor">${groupBox('سجّل حصة', sessionForm())}</div>`);
 
     const sessions = activeSessions();
@@ -904,11 +934,13 @@ function body() {
     const month = today.slice(0, 7);
     const todayIncome = sumOf(sessions.filter((session) => session.date === today));
     const monthIncome = sumOf(sessions.filter((session) => session.date.startsWith(month)));
+    const weekIncome = sumOf(sessions.filter((session) => session.date >= weekStartISO() && session.date <= today));
     const slotCount = db.students.reduce((total, student) => total + (student.day !== '' ? 1 : 0) + (student.perWeek === 2 && student.day2 !== '' ? 1 : 0), 0);
     const tabs = [
         { id: 'students', label: 'الطلبة', value: db.students.length ? `${db.students.length} طالب` : 'مفيش طلبة' },
         { id: 'schedule', label: 'الجدول', value: slotCount ? `${slotCount} ميعاد` : 'من غير مواعيد' },
         { id: 'today', label: 'الإجمالي اليومي', value: money(todayIncome) },
+        { id: 'week', label: 'الإجمالي الأسبوعي', value: money(weekIncome) },
         { id: 'month', label: 'الإجمالي الشهري', value: money(monthIncome) },
     ];
 
@@ -919,9 +951,10 @@ function body() {
       </button>`).join('')}
     </div>`);
 
-    if (ui.tab === 'students') parts.push(studentsTab());
+    if (ui.tab === 'students') parts.push(addStudentBlock() + studentsTab());
     if (ui.tab === 'schedule') parts.push(scheduleTab());
     if (ui.tab === 'today') parts.push(todayTab());
+    if (ui.tab === 'week') parts.push(weekTab());
     if (ui.tab === 'month') parts.push(monthTab());
     parts.push(backupSection());
     return parts.join('');
@@ -1247,8 +1280,7 @@ async function handleImportFile(event) {
         incoming.students.forEach((raw) => {
             const student = normalizeStudent(raw);
             const existing = db.students.find((entry) => entry.id === student.id
-                || (student.guardianPhone !== '' && entry.name === student.name
-                    && entry.guardianPhone === student.guardianPhone && entry.price === student.price));
+                || (entry.name === student.name && entry.guardianPhone === student.guardianPhone && entry.price === student.price));
             if (existing) { Object.assign(existing, { ...student, id: existing.id }); return; }
             db.students.push(student);
             added += 1;
@@ -1478,7 +1510,6 @@ render();
         db.students = (stored.students || []).map(normalizeStudent).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
         db.sessions = sortSessions((stored.sessions || []).map(normalizeSession));
     }
-    if (!db.students.length) ui.addOpen = true;
     render();
 
     if ('serviceWorker' in navigator) {
