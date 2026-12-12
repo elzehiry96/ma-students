@@ -247,6 +247,7 @@ const ui = {
     openStudent: null,
     query: '',
     addOpen: false,
+    codeDraft: '',
     logOpen: false,
     logStudent: '',
     when: 'today',
@@ -911,8 +912,11 @@ function backupSection() {
     </div>` : ''}
     <div class="sa-control">
       <label class="sa-label" for="import-code">استيراد بكود</label>
-      <textarea class="sa-field" id="import-code" rows="4" placeholder="الصق الكود هنا"></textarea>
-      <div class="sa-actions"><button class="sa-btn is-teal" data-act="import-code">استيراد</button></div>
+      <textarea class="sa-field" id="import-code" rows="4" placeholder="الصق الكود هنا">${esc(ui.codeDraft || '')}</textarea>
+      <div class="sa-actions">
+        <button class="sa-btn is-secondary" data-act="paste-code">لصق</button>
+        <button class="sa-btn is-teal" data-act="import-code">استيراد</button>
+      </div>
       <p class="sa-hint">الكود طويل وبيمتلى لوحده. الصقه كله وبعدين دوس استيراد.</p>
     </div>
     ${ui.note ? `<p class="sa-ok">${esc(ui.note)}</p>` : ''}`);
@@ -1332,9 +1336,29 @@ async function decodeBackupCode(code) {
     return JSON.parse(text);
 }
 
+async function pasteCode() {
+    const box = document.getElementById('import-code');
+    try {
+        const text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) {
+            ui.error = 'الحافظة فاضية — انسخ الكود من اللينك القديم الأول.';
+            render();
+            return;
+        }
+        ui.codeDraft = text.trim();
+        ui.error = '';
+        if (box) box.value = ui.codeDraft;
+        note('الكود اتلزق. دوس «استيراد».');
+    } catch (error) {
+        ui.error = 'المتصفح مش سامحلي أقرا الحافظة. الصق بإيدك: دوس مطوّل جوه الخانة واختار «لصق».';
+        render();
+    }
+}
+
 async function importByCode() {
     const box = document.getElementById('import-code');
-    const code = box ? box.value : '';
+    const code = (box && box.value) || ui.codeDraft || '';
+    ui.codeDraft = code;
     ui.error = '';
     if (!code.trim()) {
         ui.error = 'الصق الكود الأول.';
@@ -1525,6 +1549,9 @@ document.addEventListener('click', (event) => {
             break;
         case 'import-code':
             importByCode();
+            break;
+        case 'paste-code':
+            pasteCode();
             break;
         case 'import-open':
             ui.backupOpen = true;
