@@ -9,6 +9,87 @@ const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما
 const WEEK = [6, 0, 1, 2, 3, 4, 5];
 const CURRENCY = 'ج.م';
 
+const GRADE_OPTIONS = ['٤', '٥', '٦', '٧', '٨', '٩', '١٠', '١١', '١٢'];
+const FLOOR_OPTIONS = ['الأرضي', 'الأول', 'التاني', 'التالت', 'الرابع', 'الخامس', 'السادس', 'السابع', 'التامن', 'التاسع', 'العاشر'];
+const RELATION_OPTIONS = ['أب', 'أم'];
+
+function pickList(id, field, options, current, placeholder) {
+    const value = current == null ? '' : String(current);
+    const list = options.slice();
+    if (value && list.indexOf(value) === -1) list.unshift(value);
+    const first = `<option value=""${value ? '' : ' selected'}>${esc(placeholder || 'اختار')}</option>`;
+    return `<select class="sa-field" id="${id}" data-field="${field}">${first}${list.map((option) => `<option value="${esc(option)}"${option === value ? ' selected' : ''}>${esc(option)}</option>`).join('')}</select>`;
+}
+
+
+const HOURS12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MINUTES5 = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
+
+function splitTime(value) {
+    const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ''));
+    if (!match) return { hour: '', minute: '', period: 'pm' };
+    const h24 = Number(match[1]);
+    return {
+        hour: String(h24 % 12 === 0 ? 12 : h24 % 12),
+        minute: match[2],
+        period: h24 >= 12 ? 'pm' : 'am'
+    };
+}
+
+function joinTime(hour, minute, period) {
+    if (!hour) return '';
+    const h24 = (Number(hour) % 12) + (period === 'pm' ? 12 : 0);
+    return `${String(h24).padStart(2, '0')}:${minute || '00'}`;
+}
+
+function timeField(id, field, value) {
+    const parts = splitTime(value);
+    const minutes = MINUTES5.slice();
+    if (parts.minute && minutes.indexOf(parts.minute) === -1) { minutes.push(parts.minute); minutes.sort(); }
+    return `<div class="sa-time" data-time-field="${field}">
+      <select class="sa-field" id="${id}" data-time-part="hour">
+        <option value=""${parts.hour ? '' : ' selected'}>الساعة</option>
+        ${HOURS12.map((hour) => `<option value="${hour}"${String(hour) === parts.hour ? ' selected' : ''}>${hour}</option>`).join('')}
+      </select>
+      <select class="sa-field" data-time-part="minute">
+        <option value=""${parts.minute ? '' : ' selected'}>الدقيقة</option>
+        ${minutes.map((minute) => `<option value="${minute}"${minute === parts.minute ? ' selected' : ''}>${minute}</option>`).join('')}
+      </select>
+      <div class="sa-pills sa-pills-time" data-time-part="period">
+        <button type="button" class="sa-pill${parts.period === 'am' ? ' is-on' : ''}" data-time-pick="am">ص</button>
+        <button type="button" class="sa-pill${parts.period === 'pm' ? ' is-on' : ''}" data-time-pick="pm">م</button>
+      </div>
+      <input type="hidden" data-field="${field}" value="${esc(value || '')}">
+    </div>`;
+}
+
+function syncTimeField(wrap) {
+    if (!wrap) return;
+    const field = wrap.dataset.timeField;
+    const hourSelect = wrap.querySelector('[data-time-part="hour"]');
+    const minuteSelect = wrap.querySelector('[data-time-part="minute"]');
+    const periodButton = wrap.querySelector('[data-time-part="period"] .is-on');
+    const value = joinTime(hourSelect ? hourSelect.value : '', minuteSelect ? minuteSelect.value : '', periodButton ? periodButton.dataset.timePick : 'pm');
+    const hidden = wrap.querySelector('input[type="hidden"][data-field]');
+    if (hidden) hidden.value = value;
+    ui.draft[field] = value;
+}
+
+document.addEventListener('click', (event) => {
+    const pick = event.target.closest('[data-time-pick]');
+    if (!pick) return;
+    const wrap = pick.closest('[data-time-field]');
+    if (!wrap) return;
+    wrap.querySelectorAll('[data-time-pick]').forEach((button) => button.classList.toggle('is-on', button === pick));
+    syncTimeField(wrap);
+});
+
+document.addEventListener('change', (event) => {
+    const part = event.target.closest ? event.target.closest('[data-time-part]') : null;
+    if (!part || part.tagName !== 'SELECT') return;
+    syncTimeField(part.closest('[data-time-field]'));
+});
+
 const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const todayISO = () => isoOf(new Date());
@@ -191,6 +272,7 @@ function normalizeStudent(raw) {
         address: raw && raw.address ? String(raw.address) : (raw && raw.place ? String(raw.place) : ''),
         floor: raw && raw.floor ? String(raw.floor) : '',
         guardianPhone: raw && raw.guardianPhone ? String(raw.guardianPhone) : '',
+        guardianRelation: raw && raw.guardianRelation ? String(raw.guardianRelation) : '',
         startDate: raw && raw.startDate ? String(raw.startDate) : '',
         day: raw && (raw.day === 0 || raw.day) ? String(raw.day) : '',
         time: raw && raw.time ? String(raw.time) : '',
@@ -247,6 +329,7 @@ const ui = {
     openStudent: null,
     query: '',
     addOpen: false,
+    codeDraft: '',
     logOpen: false,
     logStudent: '',
     when: 'today',
@@ -384,7 +467,7 @@ function addStudentForm() {
     </div>
     <div class="sa-control">
       <label class="sa-label" for="f-grade">الصف</label>
-      <input class="sa-field" id="f-grade" data-field="grade" value="${esc(d.grade || '')}">
+      ${pickList('f-grade', 'grade', GRADE_OPTIONS, d.grade || '', 'اختار الصف')}
     </div>
     <div class="sa-control">
       <label class="sa-label" for="f-school">المدرسة</label>
@@ -396,11 +479,13 @@ function addStudentForm() {
     </div>
     <div class="sa-control">
       <label class="sa-label" for="f-floor">الدور</label>
-      <input class="sa-field" id="f-floor" data-field="floor" value="${esc(d.floor || '')}">
+      ${pickList('f-floor', 'floor', FLOOR_OPTIONS, d.floor || '', 'اختار الدور')}
     </div>
     <div class="sa-control">
       <label class="sa-label" for="f-guardianPhone">رقم ولي الأمر (اختياري)</label>
       <input class="sa-field" id="f-guardianPhone" data-field="guardianPhone" type="tel" inputmode="tel" dir="ltr" value="${esc(d.guardianPhone || '')}">
+      <label class="sa-label" for="f-guardianRelation">صلة القرابة</label>
+      ${pickList('f-guardianRelation', 'guardianRelation', RELATION_OPTIONS, d.guardianRelation || '', 'أب / أم')}
       <div class="sa-actions"><button type="button" class="sa-btn is-secondary is-compact" data-act="pick-contact">اختار من الأرقام</button></div>
       <p class="sa-hint" id="pick-note"></p>
     </div>
@@ -410,11 +495,11 @@ function addStudentForm() {
       <span class="sa-label">${d.perWeek === '2' ? 'الميعاد الأول' : 'اليوم'}</span>
       ${dayPills('day', d.day || '')}
       <label class="sa-label" for="f-time">الساعة</label>
-      <input class="sa-field" id="f-time" data-field="time" type="time" value="${esc(d.time || '')}">
+      ${timeField('f-time', 'time', d.time || '')}
       ${d.perWeek === '2' ? `<span class="sa-label">الميعاد التاني</span>
         ${dayPills('day2', d.day2 || '')}
         <label class="sa-label" for="f-time2">الساعة</label>
-        <input class="sa-field" id="f-time2" data-field="time2" type="time" value="${esc(d.time2 || '')}">` : ''}
+        ${timeField('f-time2', 'time2', d.time2 || '')}` : ''}
       <p class="sa-hint">اختار اليوم، وتقدر تسيبه فاضي.</p>
     </div>
     <div class="sa-control">
@@ -439,25 +524,27 @@ function editStudentForm(student) {
     <div class="sa-control"><span class="sa-label">نوع الحصة</span>
       ${choiceGroup('type', [{ value: 'onsite', label: 'حضوري' }, { value: 'online', label: 'أون لاين' }], d.type || student.type)}</div>
     <div class="sa-control"><label class="sa-label" for="e-grade">الصف</label>
-      <input class="sa-field" id="e-grade" data-field="grade" value="${esc(d.grade != null ? d.grade : student.grade)}"></div>
+      ${pickList('e-grade', 'grade', GRADE_OPTIONS, d.grade != null ? d.grade : student.grade, 'اختار الصف')}</div>
     <div class="sa-control"><label class="sa-label" for="e-school">المدرسة</label>
       <input class="sa-field" id="e-school" data-field="school" value="${esc(d.school != null ? d.school : student.school)}"></div>
     <div class="sa-control"><label class="sa-label" for="e-address">العنوان</label>
       <input class="sa-field" id="e-address" data-field="address" value="${esc(d.address != null ? d.address : student.address)}"></div>
     <div class="sa-control"><label class="sa-label" for="e-floor">الدور</label>
-      <input class="sa-field" id="e-floor" data-field="floor" value="${esc(d.floor != null ? d.floor : student.floor)}"></div>
+      ${pickList('e-floor', 'floor', FLOOR_OPTIONS, d.floor != null ? d.floor : student.floor, 'اختار الدور')}</div>
     <div class="sa-control"><label class="sa-label" for="e-guardianPhone">رقم ولي الأمر</label>
-      <input class="sa-field" id="e-guardianPhone" data-field="guardianPhone" type="tel" inputmode="tel" dir="ltr" value="${esc(d.guardianPhone != null ? d.guardianPhone : student.guardianPhone)}"></div>
+      <input class="sa-field" id="e-guardianPhone" data-field="guardianPhone" type="tel" inputmode="tel" dir="ltr" value="${esc(d.guardianPhone != null ? d.guardianPhone : student.guardianPhone)}">
+      <label class="sa-label" for="e-guardianRelation">صلة القرابة</label>
+      ${pickList('e-guardianRelation', 'guardianRelation', RELATION_OPTIONS, d.guardianRelation != null ? d.guardianRelation : student.guardianRelation, 'أب / أم')}</div>
     <div class="sa-control"><span class="sa-label">المواعيد</span>
       ${choiceGroup('perWeek', [{ value: '1', label: 'ميعاد واحد' }, { value: '2', label: 'ميعادين' }], String(d.perWeek || student.perWeek))}
       <span class="sa-label">${(d.perWeek || String(student.perWeek)) === '2' ? 'الميعاد الأول' : 'اليوم'}</span>
       ${dayPills('day', d.day != null ? d.day : student.day)}
       <label class="sa-label" for="e-time">الساعة</label>
-      <input class="sa-field" id="e-time" data-field="time" type="time" value="${esc(d.time != null ? d.time : student.time)}">
+      ${timeField('e-time', 'time', d.time != null ? d.time : student.time)}
       ${(d.perWeek || String(student.perWeek)) === '2' ? `<span class="sa-label">الميعاد التاني</span>
         ${dayPills('day2', d.day2 != null ? d.day2 : student.day2)}
         <label class="sa-label" for="e-time2">الساعة</label>
-        <input class="sa-field" id="e-time2" data-field="time2" type="time" value="${esc(d.time2 != null ? d.time2 : student.time2)}">` : ''}
+        ${timeField('e-time2', 'time2', d.time2 != null ? d.time2 : student.time2)}` : ''}
     </div>
     <div class="sa-control"><label class="sa-label" for="e-payEvery">بيحاسبني كل كام حصة (من 1 لـ 20)</label>
       <input class="sa-field" id="e-payEvery" data-field="payEvery" type="number" inputmode="numeric" value="${esc(d.payEvery != null ? d.payEvery : student.payEvery)}"></div>
@@ -486,7 +573,7 @@ function sessionForm() {
     </div>
     <div class="sa-control">
       <label class="sa-label" for="s-time">الساعة (اختياري)</label>
-      <input class="sa-field" id="s-time" data-field="time" type="time" value="${esc(d.time || (student ? student.time : ''))}">
+      ${timeField('s-time', 'time', d.time || (student ? student.time : ''))}
     </div>
     <div class="sa-control">
       <label class="sa-label" for="s-count">عدد الحصص</label>
@@ -731,7 +818,7 @@ function studentDetail(student) {
         { label: 'المدرسة', value: student.school },
         { label: 'العنوان', value: student.address },
         { label: 'الدور', value: student.floor },
-        { label: 'رقم ولي الأمر', value: student.guardianPhone },
+        { label: student.guardianRelation ? `رقم ${student.guardianRelation === 'أم' ? 'الأم' : 'ولي الأمر'} (${student.guardianRelation})` : 'رقم ولي الأمر', value: student.guardianPhone },
         { label: 'المواعيد', value: appointmentsText(student.day, student.time, student.day2, student.time2, student.perWeek) },
     ];
 
@@ -909,6 +996,15 @@ function backupSection() {
       <p class="sa-hint">الاسترجاع بيضيف الطلبة والحصص اللي في الملف، وبيحدّث اللي نفس الـ id.</p>
       <div class="sa-actions"><button class="sa-btn is-ghost is-compact" data-act="import-close">إغلاق</button></div>
     </div>` : ''}
+    <div class="sa-control">
+      <label class="sa-label" for="import-code">استيراد بكود</label>
+      <textarea class="sa-field" id="import-code" rows="4" placeholder="الصق الكود هنا">${esc(ui.codeDraft || '')}</textarea>
+      <div class="sa-actions">
+        <button class="sa-btn is-secondary" data-act="paste-code">لصق</button>
+        <button class="sa-btn is-teal" data-act="import-code">استيراد</button>
+      </div>
+      <p class="sa-hint">الكود طويل وبيمتلى لوحده. الصقه كله وبعدين دوس استيراد.</p>
+    </div>
     ${ui.note ? `<p class="sa-ok">${esc(ui.note)}</p>` : ''}`);
 }
 
@@ -1264,6 +1360,15 @@ async function handleImportFile(event) {
     try {
         const text = await file.text();
         const parsed = JSON.parse(text);
+        await applyIncoming(parsed, 'الملف مش فيه بيانات طلبة أو حصص.');
+    } catch (error) {
+        ui.error = 'مش قادر أقرا الملف ده — لازم يكون ملف JSON من النسخة الاحتياطية.';
+        render();
+    }
+}
+
+async function applyIncoming(parsed, emptyMessage) {
+    {
         let incoming = null;
         if (Array.isArray(parsed.students)) {
             incoming = { students: parsed.students, sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [] };
@@ -1271,7 +1376,7 @@ async function handleImportFile(event) {
             incoming = readFileNodes(parsed);
         }
         if (!incoming || (!incoming.students.length && !incoming.sessions.length)) {
-            ui.error = 'الملف مش فيه بيانات طلبة أو حصص.';
+            ui.error = emptyMessage;
             render();
             return;
         }
@@ -1294,8 +1399,63 @@ async function handleImportFile(event) {
         ui.backupOpen = false;
         await persist();
         note(`تم الاسترجاع: ${added} طالب جديد و${incoming.sessions.length} حصة.`);
+    }
+}
+
+/* Code backup: gzip + base64 of the same JSON the file export writes */
+async function encodeBackupCode(payload) {
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    const gz = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+    const buf = new Uint8Array(await new Response(gz).arrayBuffer());
+    let bin = '';
+    buf.forEach((byte) => { bin += String.fromCharCode(byte); });
+    return btoa(bin);
+}
+
+async function decodeBackupCode(code) {
+    const clean = String(code || '').replace(/\s+/g, '');
+    const bin = atob(clean);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    return JSON.parse(text);
+}
+
+async function pasteCode() {
+    const box = document.getElementById('import-code');
+    try {
+        const text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) {
+            ui.error = 'الحافظة فاضية — انسخ الكود من اللينك القديم الأول.';
+            render();
+            return;
+        }
+        ui.codeDraft = text.trim();
+        ui.error = '';
+        if (box) box.value = ui.codeDraft;
+        note('الكود اتلزق. دوس «استيراد».');
     } catch (error) {
-        ui.error = 'مش قادر أقرا الملف ده — لازم يكون ملف JSON من النسخة الاحتياطية.';
+        ui.error = 'المتصفح مش سامحلي أقرا الحافظة. الصق بإيدك: دوس مطوّل جوه الخانة واختار «لصق».';
+        render();
+    }
+}
+
+async function importByCode() {
+    const box = document.getElementById('import-code');
+    const code = (box && box.value) || ui.codeDraft || '';
+    ui.codeDraft = code;
+    ui.error = '';
+    if (!code.trim()) {
+        ui.error = 'الصق الكود الأول.';
+        render();
+        return;
+    }
+    try {
+        const parsed = await decodeBackupCode(code);
+        await applyIncoming(parsed, 'الكود مش فيه بيانات طلبة أو حصص.');
+    } catch (error) {
+        ui.error = 'الكود مش مقروء — اتأكد إنك نسخته كله من أوله لآخره.';
         render();
     }
 }
@@ -1472,6 +1632,12 @@ document.addEventListener('click', (event) => {
             break;
         case 'export':
             exportBackup();
+            break;
+        case 'import-code':
+            importByCode();
+            break;
+        case 'paste-code':
+            pasteCode();
             break;
         case 'import-open':
             ui.backupOpen = true;
