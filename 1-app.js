@@ -10,7 +10,7 @@ const WEEK = [6, 0, 1, 2, 3, 4, 5];
 const CURRENCY = 'ج.م';
 
 const GRADE_OPTIONS = ['٤', '٥', '٦', '٧', '٨', '٩', '١٠', '١١', '١٢'];
-const FLOOR_OPTIONS = ['الأرضي', 'الأول', 'التاني', 'التالت', 'الرابع', 'الخامس', 'السادس', 'السابع', 'التامن', 'التاسع', 'العاشر'];
+const FLOOR_OPTIONS = ['الأرضي', 'الأول', 'التاني', 'التالت', 'الرابع', 'الخامس', 'السادس', 'السابع', 'التامن', 'التاسع', 'العاشر', 'الحادي عشر', 'التاني عشر', 'التالت عشر', 'الرابع عشر', 'الخامس عشر'];
 const RELATION_OPTIONS = ['أب', 'أم'];
 
 function pickList(id, field, options, current, placeholder) {
@@ -21,74 +21,6 @@ function pickList(id, field, options, current, placeholder) {
     return `<select class="sa-field" id="${id}" data-field="${field}">${first}${list.map((option) => `<option value="${esc(option)}"${option === value ? ' selected' : ''}>${esc(option)}</option>`).join('')}</select>`;
 }
 
-
-const HOURS12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const MINUTES5 = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
-
-function splitTime(value) {
-    const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ''));
-    if (!match) return { hour: '', minute: '', period: 'pm' };
-    const h24 = Number(match[1]);
-    return {
-        hour: String(h24 % 12 === 0 ? 12 : h24 % 12),
-        minute: match[2],
-        period: h24 >= 12 ? 'pm' : 'am'
-    };
-}
-
-function joinTime(hour, minute, period) {
-    if (!hour) return '';
-    const h24 = (Number(hour) % 12) + (period === 'pm' ? 12 : 0);
-    return `${String(h24).padStart(2, '0')}:${minute || '00'}`;
-}
-
-function timeField(id, field, value) {
-    const parts = splitTime(value);
-    const minutes = MINUTES5.slice();
-    if (parts.minute && minutes.indexOf(parts.minute) === -1) { minutes.push(parts.minute); minutes.sort(); }
-    return `<div class="sa-time" data-time-field="${field}">
-      <select class="sa-field" id="${id}" data-time-part="hour">
-        <option value=""${parts.hour ? '' : ' selected'}>الساعة</option>
-        ${HOURS12.map((hour) => `<option value="${hour}"${String(hour) === parts.hour ? ' selected' : ''}>${hour}</option>`).join('')}
-      </select>
-      <select class="sa-field" data-time-part="minute">
-        <option value=""${parts.minute ? '' : ' selected'}>الدقيقة</option>
-        ${minutes.map((minute) => `<option value="${minute}"${minute === parts.minute ? ' selected' : ''}>${minute}</option>`).join('')}
-      </select>
-      <div class="sa-pills sa-pills-time" data-time-part="period">
-        <button type="button" class="sa-pill${parts.period === 'am' ? ' is-on' : ''}" data-time-pick="am">ص</button>
-        <button type="button" class="sa-pill${parts.period === 'pm' ? ' is-on' : ''}" data-time-pick="pm">م</button>
-      </div>
-      <input type="hidden" data-field="${field}" value="${esc(value || '')}">
-    </div>`;
-}
-
-function syncTimeField(wrap) {
-    if (!wrap) return;
-    const field = wrap.dataset.timeField;
-    const hourSelect = wrap.querySelector('[data-time-part="hour"]');
-    const minuteSelect = wrap.querySelector('[data-time-part="minute"]');
-    const periodButton = wrap.querySelector('[data-time-part="period"] .is-on');
-    const value = joinTime(hourSelect ? hourSelect.value : '', minuteSelect ? minuteSelect.value : '', periodButton ? periodButton.dataset.timePick : 'pm');
-    const hidden = wrap.querySelector('input[type="hidden"][data-field]');
-    if (hidden) hidden.value = value;
-    ui.draft[field] = value;
-}
-
-document.addEventListener('click', (event) => {
-    const pick = event.target.closest('[data-time-pick]');
-    if (!pick) return;
-    const wrap = pick.closest('[data-time-field]');
-    if (!wrap) return;
-    wrap.querySelectorAll('[data-time-pick]').forEach((button) => button.classList.toggle('is-on', button === pick));
-    syncTimeField(wrap);
-});
-
-document.addEventListener('change', (event) => {
-    const part = event.target.closest ? event.target.closest('[data-time-part]') : null;
-    if (!part || part.tagName !== 'SELECT') return;
-    syncTimeField(part.closest('[data-time-field]'));
-});
 
 const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -498,11 +430,11 @@ function addStudentForm() {
       <span class="sa-label">${d.perWeek === '2' ? 'الميعاد الأول' : 'اليوم'}</span>
       ${dayPills('day', d.day || '')}
       <label class="sa-label" for="f-time">الساعة</label>
-      ${timeField('f-time', 'time', d.time || '')}
+      <input class="sa-field" id="f-time" data-field="time" type="time" value="${esc(d.time || '')}">
       ${d.perWeek === '2' ? `<span class="sa-label">الميعاد التاني</span>
         ${dayPills('day2', d.day2 || '')}
         <label class="sa-label" for="f-time2">الساعة</label>
-        ${timeField('f-time2', 'time2', d.time2 || '')}` : ''}
+        <input class="sa-field" id="f-time2" data-field="time2" type="time" value="${esc(d.time2 || '')}">` : ''}
       <p class="sa-hint">اختار اليوم، وتقدر تسيبه فاضي.</p>
     </div>
     <div class="sa-control">
@@ -545,11 +477,11 @@ function editStudentForm(student) {
       <span class="sa-label">${(d.perWeek || String(student.perWeek)) === '2' ? 'الميعاد الأول' : 'اليوم'}</span>
       ${dayPills('day', d.day != null ? d.day : student.day)}
       <label class="sa-label" for="e-time">الساعة</label>
-      ${timeField('e-time', 'time', d.time != null ? d.time : student.time)}
+      <input class="sa-field" id="e-time" data-field="time" type="time" value="${esc(d.time != null ? d.time : student.time)}">
       ${(d.perWeek || String(student.perWeek)) === '2' ? `<span class="sa-label">الميعاد التاني</span>
         ${dayPills('day2', d.day2 != null ? d.day2 : student.day2)}
         <label class="sa-label" for="e-time2">الساعة</label>
-        ${timeField('e-time2', 'time2', d.time2 != null ? d.time2 : student.time2)}` : ''}
+        <input class="sa-field" id="e-time2" data-field="time2" type="time" value="${esc(d.time2 != null ? d.time2 : student.time2)}">` : ''}
     </div>
     <div class="sa-control"><label class="sa-label" for="e-payEvery">بيحاسبني كل كام حصة (من 1 لـ 20)</label>
       <input class="sa-field" id="e-payEvery" data-field="payEvery" type="number" inputmode="numeric" value="${esc(d.payEvery != null ? d.payEvery : student.payEvery)}"></div>
@@ -578,7 +510,7 @@ function sessionForm() {
     </div>
     <div class="sa-control">
       <label class="sa-label" for="s-time">الساعة (اختياري)</label>
-      ${timeField('s-time', 'time', d.time || (student ? student.time : ''))}
+      <input class="sa-field" id="s-time" data-field="time" type="time" value="${esc(d.time || (student ? student.time : ''))}">
     </div>
     <div class="sa-control">
       <label class="sa-label" for="s-count">عدد الحصص</label>
