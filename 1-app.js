@@ -9,6 +9,18 @@ const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما
 const WEEK = [6, 0, 1, 2, 3, 4, 5];
 const CURRENCY = 'ج.م';
 
+const GRADE_OPTIONS = ['4', '5', '6', '7', '8', '9', '10', '11', '12'];
+const FLOOR_OPTIONS = ['الأرضي', 'الأول', 'التاني', 'التالت', 'الرابع', 'الخامس', 'السادس', 'السابع', 'التامن', 'التاسع', 'العاشر'];
+const RELATION_OPTIONS = ['أب', 'أم'];
+
+function pickList(id, field, options, current, placeholder) {
+    const value = current == null ? '' : String(current);
+    const list = options.slice();
+    if (value && list.indexOf(value) === -1) list.unshift(value);
+    const first = `<option value=""${value ? '' : ' selected'}>${esc(placeholder || 'اختار')}</option>`;
+    return `<select class="sa-field" id="${id}" data-field="${field}">${first}${list.map((option) => `<option value="${esc(option)}"${option === value ? ' selected' : ''}>${esc(option)}</option>`).join('')}</select>`;
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const todayISO = () => isoOf(new Date());
@@ -191,6 +203,7 @@ function normalizeStudent(raw) {
         address: raw && raw.address ? String(raw.address) : (raw && raw.place ? String(raw.place) : ''),
         floor: raw && raw.floor ? String(raw.floor) : '',
         guardianPhone: raw && raw.guardianPhone ? String(raw.guardianPhone) : '',
+        guardianRelation: raw && raw.guardianRelation ? String(raw.guardianRelation) : '',
         startDate: raw && raw.startDate ? String(raw.startDate) : '',
         day: raw && (raw.day === 0 || raw.day) ? String(raw.day) : '',
         time: raw && raw.time ? String(raw.time) : '',
@@ -385,7 +398,7 @@ function addStudentForm() {
     </div>
     <div class="sa-control">
       <label class="sa-label" for="f-grade">الصف</label>
-      <input class="sa-field" id="f-grade" data-field="grade" value="${esc(d.grade || '')}">
+      ${pickList('f-grade', 'grade', GRADE_OPTIONS, d.grade || '', 'اختار الصف')}
     </div>
     <div class="sa-control">
       <label class="sa-label" for="f-school">المدرسة</label>
@@ -397,11 +410,13 @@ function addStudentForm() {
     </div>
     <div class="sa-control">
       <label class="sa-label" for="f-floor">الدور</label>
-      <input class="sa-field" id="f-floor" data-field="floor" value="${esc(d.floor || '')}">
+      ${pickList('f-floor', 'floor', FLOOR_OPTIONS, d.floor || '', 'اختار الدور')}
     </div>
     <div class="sa-control">
       <label class="sa-label" for="f-guardianPhone">رقم ولي الأمر (اختياري)</label>
       <input class="sa-field" id="f-guardianPhone" data-field="guardianPhone" type="tel" inputmode="tel" dir="ltr" value="${esc(d.guardianPhone || '')}">
+      <label class="sa-label" for="f-guardianRelation">صلة القرابة</label>
+      ${pickList('f-guardianRelation', 'guardianRelation', RELATION_OPTIONS, d.guardianRelation || '', 'أب / أم')}
       <div class="sa-actions"><button type="button" class="sa-btn is-secondary is-compact" data-act="pick-contact">اختار من الأرقام</button></div>
       <p class="sa-hint" id="pick-note"></p>
     </div>
@@ -440,15 +455,17 @@ function editStudentForm(student) {
     <div class="sa-control"><span class="sa-label">نوع الحصة</span>
       ${choiceGroup('type', [{ value: 'onsite', label: 'حضوري' }, { value: 'online', label: 'أون لاين' }], d.type || student.type)}</div>
     <div class="sa-control"><label class="sa-label" for="e-grade">الصف</label>
-      <input class="sa-field" id="e-grade" data-field="grade" value="${esc(d.grade != null ? d.grade : student.grade)}"></div>
+      ${pickList('e-grade', 'grade', GRADE_OPTIONS, d.grade != null ? d.grade : student.grade, 'اختار الصف')}</div>
     <div class="sa-control"><label class="sa-label" for="e-school">المدرسة</label>
       <input class="sa-field" id="e-school" data-field="school" value="${esc(d.school != null ? d.school : student.school)}"></div>
     <div class="sa-control"><label class="sa-label" for="e-address">العنوان</label>
       <input class="sa-field" id="e-address" data-field="address" value="${esc(d.address != null ? d.address : student.address)}"></div>
     <div class="sa-control"><label class="sa-label" for="e-floor">الدور</label>
-      <input class="sa-field" id="e-floor" data-field="floor" value="${esc(d.floor != null ? d.floor : student.floor)}"></div>
+      ${pickList('e-floor', 'floor', FLOOR_OPTIONS, d.floor != null ? d.floor : student.floor, 'اختار الدور')}</div>
     <div class="sa-control"><label class="sa-label" for="e-guardianPhone">رقم ولي الأمر</label>
-      <input class="sa-field" id="e-guardianPhone" data-field="guardianPhone" type="tel" inputmode="tel" dir="ltr" value="${esc(d.guardianPhone != null ? d.guardianPhone : student.guardianPhone)}"></div>
+      <input class="sa-field" id="e-guardianPhone" data-field="guardianPhone" type="tel" inputmode="tel" dir="ltr" value="${esc(d.guardianPhone != null ? d.guardianPhone : student.guardianPhone)}">
+      <label class="sa-label" for="e-guardianRelation">صلة القرابة</label>
+      ${pickList('e-guardianRelation', 'guardianRelation', RELATION_OPTIONS, d.guardianRelation != null ? d.guardianRelation : student.guardianRelation, 'أب / أم')}</div>
     <div class="sa-control"><span class="sa-label">المواعيد</span>
       ${choiceGroup('perWeek', [{ value: '1', label: 'ميعاد واحد' }, { value: '2', label: 'ميعادين' }], String(d.perWeek || student.perWeek))}
       <span class="sa-label">${(d.perWeek || String(student.perWeek)) === '2' ? 'الميعاد الأول' : 'اليوم'}</span>
@@ -732,7 +749,7 @@ function studentDetail(student) {
         { label: 'المدرسة', value: student.school },
         { label: 'العنوان', value: student.address },
         { label: 'الدور', value: student.floor },
-        { label: 'رقم ولي الأمر', value: student.guardianPhone },
+        { label: student.guardianRelation ? `رقم ${student.guardianRelation === 'أم' ? 'الأم' : 'ولي الأمر'} (${student.guardianRelation})` : 'رقم ولي الأمر', value: student.guardianPhone },
         { label: 'المواعيد', value: appointmentsText(student.day, student.time, student.day2, student.time2, student.perWeek) },
     ];
 
