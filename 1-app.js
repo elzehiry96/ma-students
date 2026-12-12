@@ -295,11 +295,10 @@ function header() {
     return `<header class="sa-hero">
     <div class="sa-brand">${logo}
       <div class="sa-brand-text">
-        <h1 class="sa-brand-name">M.A Students</h1>
+        <h1 class="sa-brand-name">M.A Students HUB</h1>
         <p class="sa-brand-sub">Mr Mohammed Abass</p>
       </div>
     </div>
-    <p class="sa-brand-line">دفتر الحصص والمدفوعات: الطلبة، الحصص، والمستحق على كل واحد.</p>
     <p class="sa-brand-start">البداية: السبت <span style="direction:ltr;unicode-bidi:bidi-override">١٢-١٢-٢٠٢٦</span></p>
     ${db.students.length && !ui.logOpen ? `<div class="sa-hero-actions">
       <button class="sa-btn" data-act="open-log" data-id="">سجّل حصة</button>
@@ -910,6 +909,12 @@ function backupSection() {
       <p class="sa-hint">الاسترجاع بيضيف الطلبة والحصص اللي في الملف، وبيحدّث اللي نفس الـ id.</p>
       <div class="sa-actions"><button class="sa-btn is-ghost is-compact" data-act="import-close">إغلاق</button></div>
     </div>` : ''}
+    <div class="sa-control">
+      <label class="sa-label" for="import-code">استيراد بكود</label>
+      <textarea class="sa-field" id="import-code" rows="4" placeholder="الصق الكود هنا"></textarea>
+      <div class="sa-actions"><button class="sa-btn is-teal" data-act="import-code">استيراد</button></div>
+      <p class="sa-hint">الكود طويل وبيمتلى لوحده. الصقه كله وبعدين دوس استيراد.</p>
+    </div>
     ${ui.note ? `<p class="sa-ok">${esc(ui.note)}</p>` : ''}`);
 }
 
@@ -917,14 +922,16 @@ function backupSection() {
 /* Render                                                              */
 /* ------------------------------------------------------------------ */
 
-function body() {
-    const parts = [];
-    parts.push(groupBox('إضافة طالب', `<div class="sa-actions">
+function addStudentBlock() {
+    return groupBox('إضافة طالب', `<div class="sa-actions">
       <button class="sa-btn ${ui.addOpen ? 'is-ghost' : 'is-secondary'} is-compact" data-act="toggle-add">${ui.addOpen ? 'طيّ الخانة' : 'افتح إضافة طالب'}</button>
     </div>
     ${ui.note ? `<p class="sa-ok">${esc(ui.note)}</p>` : ''}
-    ${ui.addOpen ? addStudentForm() : ''}`));
+    ${ui.addOpen ? addStudentForm() : ''}`);
+}
 
+function body() {
+    const parts = [];
     if (ui.logOpen) parts.push(`<div id="log-anchor">${groupBox('سجّل حصة', sessionForm())}</div>`);
 
     const sessions = activeSessions();
@@ -949,7 +956,7 @@ function body() {
       </button>`).join('')}
     </div>`);
 
-    if (ui.tab === 'students') parts.push(studentsTab());
+    if (ui.tab === 'students') parts.push(addStudentBlock() + studentsTab());
     if (ui.tab === 'schedule') parts.push(scheduleTab());
     if (ui.tab === 'today') parts.push(todayTab());
     if (ui.tab === 'week') parts.push(weekTab());
@@ -1263,6 +1270,15 @@ async function handleImportFile(event) {
     try {
         const text = await file.text();
         const parsed = JSON.parse(text);
+        await applyIncoming(parsed, 'الملف مش فيه بيانات طلبة أو حصص.');
+    } catch (error) {
+        ui.error = 'مش قادر أقرا الملف ده — لازم يكون ملف JSON من النسخة الاحتياطية.';
+        render();
+    }
+}
+
+async function applyIncoming(parsed, emptyMessage) {
+    {
         let incoming = null;
         if (Array.isArray(parsed.students)) {
             incoming = { students: parsed.students, sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [] };
@@ -1270,7 +1286,7 @@ async function handleImportFile(event) {
             incoming = readFileNodes(parsed);
         }
         if (!incoming || (!incoming.students.length && !incoming.sessions.length)) {
-            ui.error = 'الملف مش فيه بيانات طلبة أو حصص.';
+            ui.error = emptyMessage;
             render();
             return;
         }
@@ -1293,8 +1309,43 @@ async function handleImportFile(event) {
         ui.backupOpen = false;
         await persist();
         note(`تم الاسترجاع: ${added} طالب جديد و${incoming.sessions.length} حصة.`);
+    }
+}
+
+/* Code backup: gzip + base64 of the same JSON the file export writes */
+async function encodeBackupCode(payload) {
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    const gz = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+    const buf = new Uint8Array(await new Response(gz).arrayBuffer());
+    let bin = '';
+    buf.forEach((byte) => { bin += String.fromCharCode(byte); });
+    return btoa(bin);
+}
+
+async function decodeBackupCode(code) {
+    const clean = String(code || '').replace(/\s+/g, '');
+    const bin = atob(clean);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    return JSON.parse(text);
+}
+
+async function importByCode() {
+    const box = document.getElementById('import-code');
+    const code = box ? box.value : '';
+    ui.error = '';
+    if (!code.trim()) {
+        ui.error = 'الصق الكود الأول.';
+        render();
+        return;
+    }
+    try {
+        const parsed = await decodeBackupCode(code);
+        await applyIncoming(parsed, 'الكود مش فيه بيانات طلبة أو حصص.');
     } catch (error) {
-        ui.error = 'مش قادر أقرا الملف ده — لازم يكون ملف JSON من النسخة الاحتياطية.';
+        ui.error = 'الكود مش مقروء — اتأكد إنك نسخته كله من أوله لآخره.';
         render();
     }
 }
@@ -1472,6 +1523,9 @@ document.addEventListener('click', (event) => {
         case 'export':
             exportBackup();
             break;
+        case 'import-code':
+            importByCode();
+            break;
         case 'import-open':
             ui.backupOpen = true;
             render();
@@ -1508,7 +1562,6 @@ render();
         db.students = (stored.students || []).map(normalizeStudent).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
         db.sessions = sortSessions((stored.sessions || []).map(normalizeSession));
     }
-    if (!db.students.length) ui.addOpen = true;
     render();
 
     if ('serviceWorker' in navigator) {
