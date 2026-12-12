@@ -1,4 +1,4 @@
-const CACHE = 'ma-students-v12';
+const CACHE = 'ma-students-v13';
 const ASSETS = [
   './',
   './index.html',
