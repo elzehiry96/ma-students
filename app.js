@@ -1247,7 +1247,8 @@ async function handleImportFile(event) {
         incoming.students.forEach((raw) => {
             const student = normalizeStudent(raw);
             const existing = db.students.find((entry) => entry.id === student.id
-                || (entry.name === student.name && entry.guardianPhone === student.guardianPhone && entry.price === student.price));
+                || (student.guardianPhone !== '' && entry.name === student.name
+                    && entry.guardianPhone === student.guardianPhone && entry.price === student.price));
             if (existing) { Object.assign(existing, { ...student, id: existing.id }); return; }
             db.students.push(student);
             added += 1;
