@@ -1,9 +1,9 @@
-const CACHE = 'ma-students-v28';
+const CACHE = 'ma-students-v29';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
-  './1-10-app-v16.js',
+  './2-11-app-v17.js',
   './manifest.webmanifest',
   './cairo-arabic.woff2',
   './cairo-latin.woff2',
@@ -24,11 +24,6 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
-      .then(() => self.clients.matchAll({ type: 'window' }))
-      .then((clients) => Promise.all(clients.map((client) => {
-        if (!client.navigate) return null;
-        return client.navigate(client.url).catch(() => null);
-      })))
   );
 });
 
