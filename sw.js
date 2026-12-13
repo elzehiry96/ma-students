@@ -1,4 +1,4 @@
-const CACHE = 'ma-students-v27';
+const CACHE = 'ma-students-v28';
 const ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,11 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then((clients) => Promise.all(clients.map((client) => {
+        if (!client.navigate) return null;
+        return client.navigate(client.url).catch(() => null);
+      })))
   );
 });
 
