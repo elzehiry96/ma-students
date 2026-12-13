@@ -1,9 +1,9 @@
-const CACHE = 'ma-students-v26';
+const CACHE = 'ma-students-v27';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
-  './3-9-app-v15.js',
+  './1-10-app-v16.js',
   './manifest.webmanifest',
   './cairo-arabic.woff2',
   './cairo-latin.woff2',
@@ -30,6 +30,17 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+  /* Pages always ask the network first, so a new build is picked up on open; cache keeps it working offline. */
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put('./index.html', copy)).catch(() => {});
+        return response;
+      }).catch(() => caches.match('./index.html').then((hit) => hit || caches.match('./')))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(request).then((hit) => {
       if (hit) return hit;
